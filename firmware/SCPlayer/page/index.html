@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08090b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>SoundCloud · ESP32</title>
+<style>
+:root{--bg:#08090b;--card:#14171c;--card2:#1a1e24;--line:#242a32;--tx:#e9eef5;
+--dim:#8b96a5;--sc:#ff5500;--ok:#25b45c;--bad:#e0322b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow-x:hidden}
+body{background:var(--bg);color:var(--tx);font:15px/1.45 -apple-system,BlinkMacSystemFont,
+"Segoe UI",Roboto,Arial,sans-serif;padding-bottom:150px}
+header{position:sticky;top:0;z-index:20;background:rgba(8,9,11,.95);backdrop-filter:blur(12px);
+border-bottom:1px solid var(--line);padding:9px 12px 8px}
+.top{display:flex;align-items:center;gap:8px}
+.logo{font-weight:800;font-size:15px}.logo em{color:var(--sc);font-style:normal}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.dot.bad{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+.dot.busy{background:#f59e0b;animation:pl 1s infinite}
+@keyframes pl{50%{opacity:.2}}
+.stats{margin-left:auto;font-size:10px;color:var(--dim);text-align:right;line-height:1.2}
+.tabs{display:flex;gap:6px;margin-top:9px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;padding:7px 12px;border-radius:20px;background:var(--card2);
+border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--dim);cursor:pointer}
+.tab.on{background:var(--sc);border-color:var(--sc);color:#fff}
+form.search{display:flex;gap:7px;margin-top:9px}
+input[type=search]{flex:1;min-width:0;background:var(--card2);border:1px solid var(--line);
+color:var(--tx);border-radius:10px;padding:10px 12px;font-size:15px;outline:none}
+input[type=search]:focus{border-color:var(--sc)}
+button{background:var(--card2);color:var(--tx);border:1px solid var(--line);border-radius:10px;
+padding:10px 13px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}
+button:active{transform:scale(.97)}button.pri{background:var(--sc);border-color:var(--sc);color:#fff}
+button:disabled{opacity:.45}
+#notice{display:none;margin:8px 12px 0;padding:9px 11px;border-radius:9px;background:#2a1408;
+color:#ffd8c4;font-size:13px;border:1px solid #5e2a0f}
+#list{padding:8px 6px 4px;display:flex;flex-direction:column;gap:5px}
+.row{display:flex;gap:10px;align-items:center;padding:6px;border-radius:11px;cursor:pointer}
+.row:active{background:var(--card)}
+.row.on{background:var(--card);box-shadow:inset 0 0 0 1px var(--sc)}
+.row img{width:50px;height:50px;border-radius:7px;object-fit:cover;background:var(--card2);flex:0 0 auto}
+.row .m{min-width:0;flex:1}
+.row .t{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .u{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .d{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;text-align:right}
+.row .act{display:flex;gap:2px;flex:0 0 auto}
+.row .act button{padding:6px;font-size:15px;line-height:1;background:none;border:0;color:var(--dim)}
+.row .act button.on{color:var(--sc)}
+.empty{color:var(--dim);text-align:center;padding:32px 20px;font-size:14px}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--dim);border-top-color:var(--sc);
+border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+#adv{margin:6px 12px 0;font-size:12px;color:var(--dim)}
+#adv summary{cursor:pointer;padding:5px 0}
+#adv .in{display:flex;gap:6px;margin-top:5px}
+#adv input{flex:1;min-width:0;background:var(--card2);border:1px solid var(--line);color:var(--tx);
+border-radius:8px;padding:7px 9px;font-size:12px;font-family:ui-monospace,monospace}
+footer{position:fixed;left:0;right:0;bottom:0;z-index:30;background:linear-gradient(180deg,
+rgba(20,23,28,.98),#0b0d10);border-top:1px solid var(--line);padding:8px 12px 12px;
+box-shadow:0 -10px 30px rgba(0,0,0,.6)}
+.now{display:flex;gap:10px;align-items:center;margin-bottom:4px}
+.now img{width:42px;height:42px;border-radius:7px;object-fit:cover;background:var(--card2);flex:0 0 auto}
+.now .m{min-width:0;flex:1}
+.now .t{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now .u{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seek{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--dim);
+font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;height:24px;background:transparent;margin:0;flex:1}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+background:var(--sc);margin-top:-5px;box-shadow:0 0 0 3px rgba(255,85,0,.18)}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--sc)}
+.ctl{display:flex;align-items:center;gap:4px;margin-top:2px}
+.ctl .sp2{flex:1}
+.ib{width:42px;height:42px;display:grid;place-items:center;padding:0;border-radius:50%;background:none;border:0}
+.ib.big{background:var(--sc);color:#fff}
+.ib svg{width:20px;height:20px;fill:currentColor}
+.ib.big svg{width:23px;height:23px}
+.ib.sm svg{width:16px;height:16px}.ib.sm{width:34px;height:34px}
+.ib.on{color:var(--sc)}
+#vol{max-width:70px;flex:0 0 70px}
+#toast{position:fixed;left:50%;bottom:160px;transform:translateX(-50%);background:#1d232b;
+border:1px solid var(--line);color:var(--tx);padding:9px 14px;border-radius:20px;font-size:13px;
+opacity:0;transition:opacity .25s;pointer-events:none;z-index:60;max-width:88vw;text-align:center}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <span class="dot" id="dot"></span>
+    <span class="logo">SoundCloud · <em>ESP32</em></span>
+    <span class="stats" id="stats">…</span>
+  </div>
+  <div class="tabs" id="tabs">
+    <div class="tab on" data-tab="search">Tìm kiếm</div>
+    <div class="tab" data-tab="charts">Khám phá</div>
+    <div class="tab" data-tab="fav">Yêu thích</div>
+    <div class="tab" data-tab="hist">Gần đây</div>
+  </div>
+  <form class="search" id="sf">
+    <input type="search" id="q" placeholder="Tên bài hát, nghệ sĩ hoặc link SoundCloud…"
+           enterkeyhint="search" autocomplete="off">
+    <button class="pri" id="go" type="submit">Tìm</button>
+  </form>
+  <details id="adv">
+    <summary>Nâng cao · client_id</summary>
+    <div class="in">
+      <input id="cidBox" placeholder="dán client_id nếu cần" spellcheck="false">
+      <button id="cidSave">Lưu</button><button id="cidRefresh">Dò lại</button>
+    </div>
+  </details>
+</header>
+
+<div id="notice"></div>
+<div id="list"><div class="empty">Nhập tên bài hát, hoặc mở tab Khám phá.</div></div>
+<div id="toast"></div>
+
+<footer>
+  <div class="now">
+    <img id="art" alt="">
+    <div class="m">
+      <div class="t" id="npT">Chưa phát gì</div>
+      <div class="u" id="npU">—</div>
+    </div>
+    <button class="ib sm" id="like" title="Yêu thích" aria-label="Yêu thích">
+      <svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.7-9.4-9A5.3 5.3 0 0 1 12 6.2 5.3 5.3 0 0 1 21.4 12C19.5 16.3 12 21 12 21z"/></svg>
+    </button>
+    <button class="ib sm" id="sim" title="Bài tương tự" aria-label="Bài tương tự">
+      <svg viewBox="0 0 24 24"><path d="M4 6h9v2H4zm0 5h16v2H4zm0 5h12v2H4z"/></svg>
+    </button>
+  </div>
+  <div class="seek">
+    <span id="tCur">0:00</span>
+    <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Tua">
+    <span id="tDur">0:00</span>
+  </div>
+  <div class="ctl">
+    <button class="ib sm" id="shuffle" title="Trộn bài" aria-label="Trộn bài">
+      <svg viewBox="0 0 24 24"><path d="M17 3l3 3-3 3V7h-2.2l-2 2.4-1.3-1.6L13.9 5H17zm0 18l3-3-3-3v2h-3.1l-2-2.4-1.3 1.6L12.9 19H17zM3 7h3.2l2.6 3.1 1.3-1.6L7 4.9H3zm0 12h4l9.8-11.2 1.4 1.7L8.6 19H3z"/></svg>
+    </button>
+    <button class="ib" id="prev" aria-label="Bài trước"><svg viewBox="0 0 24 24"><path d="M6 6h2.2v12H6zm12 0v12l-9-6z"/></svg></button>
+    <button class="ib big" id="play" aria-label="Phát"><svg viewBox="0 0 24 24"><path id="pIcon" d="M8 5v14l11-7z"/></svg></button>
+    <button class="ib" id="next" aria-label="Bài sau"><svg viewBox="0 0 24 24"><path d="M15.8 6H18v12h-2.2zM6 18V6l9 6z"/></svg></button>
+    <button class="ib sm" id="repeat" title="Lặp lại" aria-label="Lặp lại">
+      <svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v7h2zm10 10H7v-3l-4 4 4 4v-3h12v-7h-2z"/></svg>
+    </button>
+    <span class="sp2"></span>
+    <button class="ib sm" id="mute" aria-label="Tiếng"><svg viewBox="0 0 24 24"><path d="M4 9v6h3.6L13 19V5L7.6 9H4zm12.4 3a4.4 4.4 0 0 0-2.4-3.9v7.8a4.4 4.4 0 0 0 2.4-3.9z"/></svg></button>
+    <input type="range" id="vol" min="0" max="100" value="90" aria-label="Âm lượng">
+  </div>
+</footer>
+
+<script>
+"use strict";
+/* ==========================================================================
+   Player chay 100% tren ESP32 (trang nam trong flash, khong goi CDN nao).
+   - Moi lan bam phat se tang S.gen; moi buoc async cu tu bo -> khong con
+     hien tuong bam nhieu lan thi phat chong nhau.
+   - Android/Chromium: tu noi MediaSource + tai tung doan fMP4 qua ESP32.
+   - iOS/Safari: dung HLS goc cua may.
+   ========================================================================== */
+
+const $ = (id) => document.getElementById(id);
+const MIME = 'audio/mp4; codecs="mp4a.40.2"';
+const LOOKAHEAD = 24;              // giay nhac nap truoc
+const el = {
+  dot: $("dot"), stats: $("stats"), tabs: $("tabs"), sf: $("sf"), q: $("q"), go: $("go"),
+  notice: $("notice"), list: $("list"), toast: $("toast"),
+  art: $("art"), npT: $("npT"), npU: $("npU"), like: $("like"), sim: $("sim"),
+  tCur: $("tCur"), tDur: $("tDur"), seek: $("seek"),
+  play: $("play"), pIcon: $("pIcon"), prev: $("prev"), next: $("next"),
+  shuffle: $("shuffle"), repeat: $("repeat"), vol: $("vol"), mute: $("mute"),
+  cidBox: $("cidBox"), cidSave: $("cidSave"), cidRefresh: $("cidRefresh")
+};
+
+const LS = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+
+const S = {
+  tab: "search", list: [], i: -1, gen: 0,
+  audio: null, ms: null, sb: null, segs: [], segDur: [], total: 0, nextSeg: 0,
+  engine: "", busy: false, cur: null, dragging: false, spur: 0,
+  shuffle: false, repeat: 0,                       // 0 off, 1 all, 2 one
+  fav: LS.get("fav", []), hist: LS.get("hist", []),
+  charts: null, chartsAt: 0
+};
+
+/* ---------------- helpers ---------------- */
+const fmt = (s) => {
+  s = Math.max(0, Math.floor(s || 0));
+  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+};
+function b64u(str) {
+  const b = new TextEncoder().encode(str);
+  let o = "";
+  for (const c of b) o += String.fromCharCode(c);
+  return btoa(o).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function artUrl(a, size) {
+  if (!a) return "";
+  return "/img?u=" + b64u(a.replace("-large.", "-" + (size || "t200x200") + "."));
+}
+let toastT = 0;
+function toast(msg, ms) {
+  el.toast.textContent = msg;
+  el.toast.classList.add("show");
+  clearTimeout(toastT);
+  toastT = setTimeout(() => el.toast.classList.remove("show"), ms || 4000);
+}
+function notice(msg) {
+  el.notice.textContent = msg || "";
+  el.notice.style.display = msg ? "block" : "none";
+}
+function spin(on) { el.play.style.opacity = on ? ".55" : "1"; }
+function setIcon(playing) { el.pIcon.setAttribute("d", playing ? "M7 5h4v14H7zm6 0h4v14h-4z" : "M8 5v14l11-7z"); }
+async function getJSON(url, opt) {
+  const r = await fetch(url, opt);
+  const t = await r.text();
+  let j;
+  try { j = JSON.parse(t); } catch (e) { throw new Error("phản hồi lỗi: " + t.slice(0, 60)); }
+  if (j && j.error) throw new Error(j.error);
+  return j;
+}
+
+/* ---------------- status ---------------- */
+async function poll() {
+  try {
+    const j = await getJSON("/api/status", { cache: "no-store" });
+    const busy = j.cid_state === "scan";
+    el.dot.className = "dot " + (j.sta ? (busy ? "busy" : "ok") : "bad");
+    const cid = j.cid_state === "ok" ? "cid ok" : busy ? "dò " + j.cid_progress + "%"
+      : j.cid_state === "fail" ? "cid lỗi" : "cid chờ";
+    el.stats.innerHTML = (j.sta ? j.rssi + " dBm" : "chưa có mạng") + "<br>" + cid;
+    if (!j.sta) notice("ESP32 chưa vào được Wi-Fi nhà — chưa có internet để lấy nhạc.");
+    else if (j.cid_state === "fail") notice("Không lấy được client_id. Mở “Nâng cao” để dán hoặc bấm Dò lại.");
+    else notice("");
+  } catch (e) {
+    el.dot.className = "dot bad";
+    el.stats.textContent = "mất kết nối";
+  }
+}
+setInterval(poll, 4000); poll();
+
+el.cidSave.onclick = async () => {
+  const c = el.cidBox.value.trim();
+  if (c.length < 20) return toast("client_id phải dài >= 20 ký tự");
+  await fetch("/api/clientid?set=" + encodeURIComponent(c));
+  el.cidBox.value = ""; toast("Đã lưu client_id"); poll();
+};
+el.cidRefresh.onclick = async () => { await fetch("/api/refresh"); toast("Đang dò client_id…"); poll(); };
+
+/* ---------------- danh sách ---------------- */
+function trackRow(t, idx) {
+  const d = document.createElement("div");
+  d.className = "row" + (S.cur && S.cur.id === t.id ? " on" : "");
+  d.dataset.tid = t.id;
+  d.innerHTML = '<img alt="" loading="lazy"><div class="m"><div class="t"></div>' +
+    '<div class="u"></div></div><div class="act">' +
+    '<button class="fav" aria-label="Yêu thích">★</button></div>' +
+    '<div class="d">' + (Math.round(t.dur / 1000) ? fmt(t.dur / 1000) : "") + "</div>";
+  d.querySelector(".t").textContent = t.title;          // textContent = khong vo tieng Viet
+  d.querySelector(".u").textContent = t.user || "?";
+  const im = d.querySelector("img");
+  const u = artUrl(t.art, "t200x200");
+  if (u) { im.src = u; im.onerror = () => { im.style.visibility = "hidden"; }; }
+  const favBtn = d.querySelector(".fav");
+  const isFav = () => S.fav.some((x) => x.id === t.id);
+  const paint = () => favBtn.classList.toggle("on", isFav());
+  paint();
+  favBtn.onclick = (e) => {
+    e.stopPropagation();
+    S.fav = isFav() ? S.fav.filter((x) => x.id !== t.id) : [t, ...S.fav].slice(0, 200);
+    LS.set("fav", S.fav); paint();
+    toast(isFav() ? "Đã thêm vào Yêu thích" : "Đã bỏ khỏi Yêu thích", 1500);
+  };
+  d.onclick = () => playFrom(t, idx);
+  return d;
+}
+
+function render(list, msg) {
+  S.list = list || [];
+  el.list.innerHTML = "";
+  if (!S.list.length) {
+    el.list.innerHTML = '<div class="empty">' + (msg || "Không có bài nào.") + "</div>";
+    return;
+  }
+  const frag = document.createDocumentFragment();
+  S.list.forEach((t, i) => frag.appendChild(trackRow(t, i)));
+  el.list.appendChild(frag);
+}
+
+function pushHist(t) {
+  S.hist = [t, ...S.hist.filter((x) => x.id !== t.id)].slice(0, 50);
+  LS.set("hist", S.hist);
+}
+
+/* ---------------- tab ---------------- */
+function setTab(name) {
+  S.tab = name;
+  [...el.tabs.children].forEach((c) => c.classList.toggle("on", c.dataset.tab === name));
+  el.sf.style.display = name === "search" ? "flex" : "none";
+  if (name === "search") return;
+  if (name === "charts") return loadCharts();
+  if (name === "fav") return render(S.fav, "Chưa có bài yêu thích nào. Bấm ★ ở danh sách.");
+  if (name === "hist") return render(S.hist, "Chưa nghe bài nào.");
+}
+el.tabs.onclick = (e) => {
+  const t = e.target.closest(".tab");
+  if (t) setTab(t.dataset.tab);
+};
+
+async function loadCharts() {
+  if (S.charts && Date.now() - S.chartsAt < 600000) return render(S.charts);
+  el.list.innerHTML = '<div class="empty"><span class="spin"></span> đang tải bảng xếp hạng…</div>';
+  try {
+    const j = await getJSON("/api/charts");
+    S.charts = j.tracks || []; S.chartsAt = Date.now();
+    render(S.charts, "Bảng xếp hạng trống.");
+  } catch (e) {
+    el.list.innerHTML = '<div class="empty">Lỗi: ' + e.message + "</div>";
+  }
+}
+
+/* ---------------- tìm kiếm ---------------- */
+el.sf.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = el.q.value.trim();
+  if (!text) return;
+  if (/^https?:\/\/soundcloud\.com\//i.test(text)) return openLink(text);
+  el.go.disabled = true;
+  el.list.innerHTML = '<div class="empty"><span class="spin"></span> đang tìm…</div>';
+  try {
+    const j = await getJSON("/api/search?q=" + encodeURIComponent(text));
+    render(j.tracks || [], "Không tìm thấy bài nào.");
+  } catch (err) {
+    el.list.innerHTML = '<div class="empty">Lỗi: ' + err.message + "</div>";
+  } finally { el.go.disabled = false; }
+});
+
+async function openLink(u) {
+  el.list.innerHTML = '<div class="empty"><span class="spin"></span> đang mở link…</div>';
+  try {
+    const j = await getJSON("/api/resolve?url=" + encodeURIComponent(u));
+    const t = { id: j.id, title: j.title, user: j.user, dur: j.dur, art: j.art };
+    render([t]);
+    playFrom(t, 0);
+  } catch (err) {
+    el.list.innerHTML = '<div class="empty">Lỗi: ' + err.message + "</div>";
+  }
+}
+
+/* ---------------- phát nhạc ---------------- */
+function audioEl() {
+  if (S.audio) return S.audio;
+  const a = new Audio();
+  a.preload = "auto";
+  a.volume = el.vol.value / 100;
+  a.addEventListener("timeupdate", onTime);
+  a.addEventListener("play", () => setIcon(true));
+  a.addEventListener("pause", () => setIcon(false));
+  a.addEventListener("ended", onEnded);
+  a.addEventListener("error", () => {
+    const err = a.error;
+    if (err && err.code !== 1) toast("Lỗi phát (" + err.code + ")", 6000);   // 1 = huỷ do đổi bài
+  });
+  S.audio = a;
+  return a;
+}
+
+function stopEngine() {
+  const a = S.audio;
+  if (a) {
+    a.pause();
+    a.removeAttribute("src");
+    try { a.load(); } catch (e) {}
+  }
+  if (S.ms && S.ms.readyState === "open") { try { S.ms.endOfStream(); } catch (e) {} }
+  S.ms = null; S.sb = null; S.segs = []; S.segDur = []; S.total = 0;
+  S.nextSeg = 0; S.engine = ""; S.busy = false;
+}
+
+function paintNow(t) {
+  el.npT.textContent = t.title;
+  el.npU.textContent = t.user || "?";
+  const u = artUrl(t.art, "t200x200");
+  el.art.src = u || "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+  el.like.classList.toggle("on", S.fav.some((x) => x.id === t.id));
+  el.tCur.textContent = "0:00";
+  el.tDur.textContent = fmt(t.dur / 1000);
+  el.seek.value = 0;
+  [...el.list.querySelectorAll(".row")].forEach((r) => {
+    r.classList.toggle("on", S.cur && r.dataset.tid === String(S.cur.id));
+  });
+  mediaSession(t);
+}
+
+function playFrom(t, idx) {
+  S.i = typeof idx === "number" ? idx : -1;
+  return playTrack(t);
+}
+
+async function playTrack(t) {
+  const gen = ++S.gen;                 // huy moi thuoc tac vu cu
+  stopEngine();
+  S.cur = t;
+  paintNow(t);
+  pushHist(t);
+  spin(true);
+  notice("");
+
+  try {
+    const r = await getJSON("/api/resolve?id=" + encodeURIComponent(t.id));
+    if (gen !== S.gen) return;         // nguoi dung da bam bai khac
+    S.cur = Object.assign({}, t, r);
+    paintNow(S.cur);
+    el.tDur.textContent = fmt(r.dur / 1000);
+
+    const a = audioEl();
+    if (r.mp3) {                       // track chỉ có preview: file MP3 trực tiếp
+      S.engine = "file";
+      S.total = (r.dur || 0) / 1000;
+      a.src = r.mp3;
+      await a.play().catch(() => toast("Bấm ▶ để bắt đầu"));
+      return;
+    }
+    if (a.canPlayType("application/vnd.apple.mpegurl")) {
+      S.engine = "native";
+      a.src = r.hls;
+      await a.play().catch(() => toast("Bấm ▶ để bắt đầu"));
+      return;
+    }
+    if (typeof MediaSource === "undefined" || !MediaSource.isTypeSupported(MIME))
+      throw new Error("trình duyệt không hỗ trợ AAC trong MediaSource");
+    await startMSE(r.hls, gen);
+  } catch (e) {
+    if (gen === S.gen) toast("Không phát được: " + e.message, 8000);
+  } finally {
+    if (gen === S.gen) spin(false);
+  }
+}
+
+async function startMSE(hls, gen) {
+  const txt = await (await fetch(hls, { cache: "no-store" })).text();
+  if (gen !== S.gen) return;
+
+  const base = new URL(hls, location.href);
+  let init = null, dur = 0, total = 0;
+  const segs = [], segDur = [];
+  for (let ln of txt.split(/\r?\n/)) {
+    ln = ln.trim();
+    if (!ln) continue;
+    if (ln.startsWith("#EXT-X-MAP")) {
+      const m = ln.match(/URI="([^"]+)"/);
+      if (m) init = new URL(m[1], base).href;
+    } else if (ln.startsWith("#EXTINF:")) {
+      dur = parseFloat(ln.slice(8)) || 0;
+      total += dur;
+    } else if (!ln.startsWith("#")) {
+      segs.push(new URL(ln, base).href);
+      segDur.push(dur);
+    }
+  }
+  if (!init || !segs.length) throw new Error("playlist rỗng");
+  S.segs = segs; S.segDur = segDur; S.total = total;
+
+  const a = audioEl();
+  const ms = new MediaSource();
+  S.ms = ms;
+  a.src = URL.createObjectURL(ms);
+  await new Promise((res) => ms.addEventListener("sourceopen", res, { once: true }));
+  if (gen !== S.gen) return;
+
+  S.sb = ms.addSourceBuffer(MIME);
+  S.sb.addEventListener("updateend", () => pump(gen));
+  S.nextSeg = 0;
+  S.busy = true;
+  try {
+    await append(await grab(init));       // init truoc
+    await append(await grab(segs[0]));    // nap san doan dau cho phat nhanh
+  } finally { S.busy = false; }
+  if (gen !== S.gen) return;
+  S.nextSeg = 1;
+  S.engine = "mse";
+  try { ms.duration = total; } catch (e) {}
+  await a.play().catch(() => toast("Bấm ▶ để bắt đầu"));
+  el.tDur.textContent = fmt(total);
+  pump(gen);
+}
+
+async function grab(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.arrayBuffer();
+}
+function append(buf) {
+  return new Promise((res, rej) => {
+    const sb = S.sb;
+    if (!sb) return rej(new Error("buffer đã đóng"));
+    const done = () => { sb.removeEventListener("updateend", done); res(); };
+    sb.addEventListener("updateend", done);
+    try { sb.appendBuffer(buf); } catch (e) { sb.removeEventListener("updateend", done); rej(e); }
+  });
+}
+function ahead() {
+  const a = S.audio, sb = S.sb;
+  if (!a || !sb || !sb.buffered.length) return 0;
+  const t = a.currentTime;
+  for (let i = 0; i < sb.buffered.length; i++)
+    if (sb.buffered.start(i) <= t + 0.05 && sb.buffered.end(i) >= t) return sb.buffered.end(i) - t;
+  return 0;
+}
+async function pump(gen) {
+  if (gen !== S.gen || S.engine !== "mse" || !S.sb || S.busy) return;
+  if (!S.audio || S.audio.paused || S.nextSeg >= S.segs.length) return;
+  if (ahead() > LOOKAHEAD) return;
+  S.busy = true;
+  const idx = S.nextSeg++;
+  try {
+    const buf = await grab(S.segs[idx]);
+    if (gen !== S.gen) return;
+    await append(buf);
+  } catch (e) {
+    console.warn("doan " + idx + " loi: " + e.message);
+  } finally {
+    S.busy = false;
+  }
+  if (gen === S.gen) pump(gen);
+}
+
+function onTime() {
+  const a = S.audio;
+  if (!a) return;
+  const d = isFinite(a.duration) && a.duration > 0 ? a.duration : S.total;
+  if (d > 0 && !S.dragging) {
+    el.tCur.textContent = fmt(a.currentTime);
+    el.seek.value = Math.round((a.currentTime / d) * 1000);
+  }
+  if (S.engine === "mse" && !a.paused && ahead() < 4) pump(S.gen);
+}
+
+function onEnded() {
+  if (S.repeat === 2) { S.audio.currentTime = 0; S.audio.play(); return; }
+  nextTrack(true);
+}
+
+function nextTrack(auto) {
+  if (!S.list.length) return;
+  if (S.shuffle) {
+    let n = S.i;
+    if (S.list.length > 1) while (n === S.i) n = Math.floor(Math.random() * S.list.length);
+    return playFrom(S.list[n], n);
+  }
+  if (S.i + 1 < S.list.length) return playFrom(S.list[S.i + 1], S.i + 1);
+  if (S.repeat === 1 && S.list.length) return playFrom(S.list[0], 0);
+  if (auto && S.cur) return playRelated(S.cur.id);   // het danh sach -> bai tuong tu
+  setIcon(false); spin(false);
+}
+
+/* ---------------- bài tương tự ---------------- */
+async function playRelated(id) {
+  try {
+    const j = await getJSON("/api/related?id=" + encodeURIComponent(id));
+    const list = j.tracks || [];
+    if (!list.length) return toast("Không có bài tương tự", 3000);
+    setTab("search");
+    render(list);
+    toast("Phát bài tương tự", 2000);
+    playFrom(list[0], 0);
+  } catch (e) { toast("Không lấy được bài tương tự: " + e.message, 5000); }
+}
+el.sim.onclick = () => { if (S.cur) playRelated(S.cur.id); };
+
+/* ---------------- seek ---------------- */
+el.seek.addEventListener("input", () => {
+  S.dragging = true;
+  const d = dur();
+  if (d) el.tCur.textContent = fmt((el.seek.value / 1000) * d);
+});
+el.seek.addEventListener("change", async () => {
+  const a = S.audio, d = dur();
+  if (!a || !d) { S.dragging = false; return; }
+  const target = (el.seek.value / 1000) * d;
+  const gen = S.gen;
+  if (S.engine === "native") { a.currentTime = target; S.dragging = false; return; }
+  if (S.engine !== "mse" || !S.sb) { S.dragging = false; return; }
+  try {
+    if (S.sb.updating) await new Promise((r) => S.sb.addEventListener("updateend", r, { once: true }));
+    const b = S.sb.buffered;
+    for (let i = 0; i < b.length; i++) {
+      try { S.sb.remove(b.start(i), b.end(i)); } catch (e) {}
+      if (S.sb.updating) await new Promise((r) => S.sb.addEventListener("updateend", r, { once: true }));
+    }
+    let acc = 0, idx = 0;
+    for (let i = 0; i < S.segDur.length; i++) {
+      if (acc + S.segDur[i] > target) { idx = i; break; }
+      acc += S.segDur[i];
+    }
+    if (gen !== S.gen) return;
+    S.nextSeg = idx;
+    S.busy = true;
+    try { await append(await grab(S.segs[idx])); } finally { S.busy = false; }
+    if (gen !== S.gen) return;
+    S.nextSeg = idx + 1;
+    a.currentTime = Math.max(acc + 0.02, target);
+    if (a.paused) await a.play().catch(() => {});
+    pump(gen);
+  } catch (e) {
+    toast("Tua lỗi: " + e.message, 5000);
+  } finally { S.dragging = false; }
+});
+function dur() {
+  const a = S.audio;
+  if (a && isFinite(a.duration) && a.duration > 0) return a.duration;
+  return S.total;
+}
+
+/* ---------------- điều khiển ---------------- */
+el.play.onclick = async () => {
+  const a = audioEl();
+  if (!S.cur) { if (S.list.length) playFrom(S.list[0], 0); return; }
+  if (a.paused) { await a.play().catch(() => {}); pump(S.gen); } else a.pause();
+};
+el.prev.onclick = () => {
+  const a = S.audio;
+  if (a && a.currentTime > 4) { a.currentTime = 0; if (S.engine === "mse") playTrack(S.cur); return; }
+  if (S.i > 0) playFrom(S.list[S.i - 1], S.i - 1);
+  else if (S.cur) playTrack(S.cur);
+};
+el.next.onclick = () => nextTrack(false);
+el.shuffle.onclick = () => {
+  S.shuffle = !S.shuffle;
+  el.shuffle.classList.toggle("on", S.shuffle);
+  toast(S.shuffle ? "Trộn bài: bật" : "Trộn bài: tắt", 1200);
+};
+el.repeat.onclick = () => {
+  S.repeat = (S.repeat + 1) % 3;
+  el.repeat.classList.toggle("on", S.repeat > 0);
+  toast(["Lặp: tắt", "Lặp: cả danh sách", "Lặp: một bài"][S.repeat], 1200);
+};
+el.vol.oninput = () => { audioEl().volume = el.vol.value / 100; };
+el.mute.onclick = () => {
+  const a = audioEl();
+  a.muted = !a.muted;
+  el.mute.style.opacity = a.muted ? ".35" : "1";
+};
+el.like.onclick = () => {
+  if (!S.cur) return;
+  const on = S.fav.some((x) => x.id === S.cur.id);
+  S.fav = on ? S.fav.filter((x) => x.id !== S.cur.id) : [S.cur, ...S.fav].slice(0, 200);
+  LS.set("fav", S.fav);
+  el.like.classList.toggle("on", !on);
+  toast(on ? "Đã bỏ khỏi Yêu thích" : "Đã thêm vào Yêu thích", 1400);
+  if (S.tab === "fav") render(S.fav);
+};
+
+/* ---------------- media session (khoá màn hình) ---------------- */
+function mediaSession(t) {
+  if (!("mediaSession" in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: t.title, artist: t.user || "SoundCloud", album: "SoundCloud · ESP32",
+      artwork: t.art ? [{ src: artUrl(t.art, "t500x500"), sizes: "500x500", type: "image/jpeg" }] : []
+    });
+    const h = {
+      play: () => audioEl().play(), pause: () => audioEl().pause(),
+      previoustrack: () => el.prev.onclick(),
+      nexttrack: () => nextTrack(false),
+      seekto: (d) => { if (d.seekTime != null) audioEl().currentTime = d.seekTime; }
+    };
+    for (const k in h) { try { navigator.mediaSession.setActionHandler(k, h[k]); } catch (e) {} }
+  } catch (e) {}
+}
+
+/* ---------------- bàn phím ---------------- */
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.code === "Space") { e.preventDefault(); el.play.onclick(); }
+  else if (e.key === "ArrowRight") { audioEl().currentTime += 10; }
+  else if (e.key === "ArrowLeft") { audioEl().currentTime -= 10; }
+  else if (e.key === "n") nextTrack(false);
+  else if (e.key === "p") el.prev.onclick();
+});
+
+/* giu buffer luon day ke ca khi trinh duyet tre event */
+setInterval(() => {
+  if (S.engine === "mse" && S.audio && !S.audio.paused) pump(S.gen);
+  if (S.audio) setIcon(!S.audio.paused);
+}, 600);
+
+window.addEventListener("error", (e) => toast("Lỗi trang: " + (e.message || e), 6000));
+
+/* mở tab mặc định */
+setTab("search");
+</script>
+</body>
+</html>
